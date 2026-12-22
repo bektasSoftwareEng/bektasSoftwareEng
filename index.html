@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Over Cappadocia</title>
+<meta name="description" content="Fly a helicopter over Cappadocia, clear bugs with an attack helicopter, or watch an air-defence turret track its targets.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#5d4468;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;opacity:0;transition:opacity .6s}canvas.on{opacity:1}canvas:active{cursor:grabbing}
+header{position:fixed;left:max(20px,4vw);top:max(18px,3.5vh);color:#fff6e8;pointer-events:none;max-width:min(84vw,460px)}
+p{margin:0;font-size:17px;font-weight:600}
+nav{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:max-content;max-width:94vw}
+button,nav a{font:600 16px/1 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:46px;padding:0 17px;border:0;border-radius:12px;background:#fff6e8;color:#2a2148;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+button[aria-pressed=true]{background:#d5342a;color:#fff}:focus-visible{outline:3px solid #ffc93c;outline-offset:2px}
+.day header{color:#10303f}#e{position:fixed;inset:0;display:none;place-content:center;color:#fff;text-align:center;padding:24px}
+@media(max-width:560px){button,nav a{padding:0 13px;font-size:15px}}
+</style>
+<script type="importmap">{"imports":{"three":"./site3d/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="A 3D helicopter flying over the valleys of Cappadocia"></canvas>
+<header><p id="p"></p></header>
+<nav><button id="fly">Fly</button><button id="ulgen">Air defence</button><button id="debug">Clear bugs</button><button id="sky">Day</button><a href="https://github.com/bektasSoftwareEng">GitHub</a></nav>
+<div id="e">This page needs WebGL, which this browser has turned off.</div>
+<script type="module">
+import {world,LOOPS} from './site3d/world.js';
+const $=i=>document.getElementById(i),M=['fly','ulgen','debug'],touch=matchMedia('(hover:none)').matches;
+const TXT={fly:touch?'Drag to look around. Pinch to zoom.':'Move the mouse to look around, scroll to zoom, and steer with the arrow keys or WASD.',ulgen:'A drone, a helicopter, an F-16 and a ballistic missile, each with its own way of moving.',debug:'Every bug gets the same treatment.'};
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const want=()=>M.includes(location.hash.slice(1))?location.hash.slice(1):'fly';
+let mode=want(),theme=matchMedia('(prefers-color-scheme:light)').matches?'day':'night',w,t=0,last=0;
+// view: hx/hy follow the pointer, da/de come from dragging, z is zoom; everything is eased
+const I={hx:0,hy:0,da:0,de:0,z:1},S={a:0,e:0,z:1},keys={},C={dist:0,x:0,y:0,z:0,roll:0,pitch:0,yaw:0,vx:0,vy:0,vz:0},P=new Map();let pinch=0;
+function start(){const old=$('c'),c=old.cloneNode();c.className='';old.replaceWith(c);if(w){w.R.dispose();w.R.forceContextLoss()}
+  w=world(c,theme);document.body.className=theme;$('sky').textContent=theme=='day'?'Night':'Day';fit();show();
+  c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);pinch=0};
+  c.onpointermove=e=>{const p=P.get(e.pointerId);if(!p){if(e.pointerType!='touch'){I.hx=e.clientX/innerWidth*2-1;I.hy=e.clientY/innerHeight*2-1}return}
+    if(P.size==1){I.da-=(e.clientX-p[0])*.0065;I.de=clamp(I.de+(e.clientY-p[1])*.004,-.35,.75)}P.set(e.pointerId,[e.clientX,e.clientY]);
+    if(P.size==2){const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)I.z=clamp(I.z*pinch/d,.55,1.6);pinch=d}};
+  c.onpointerup=c.onpointercancel=e=>{P.delete(e.pointerId);pinch=0};c.onpointerleave=()=>{if(!P.size)I.hx=I.hy=0};
+  c.addEventListener('wheel',e=>{e.preventDefault();I.z=clamp(I.z*Math.exp(e.deltaY*.0011),.55,1.6)},{passive:false});requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.add('on')))}
+function fit(){w.size(innerWidth,innerHeight,Math.min(devicePixelRatio,1.75));w.cam.fov=mode=='fly'?32:clamp(Math.atan(.616*innerHeight/innerWidth)*114.6,32,86);w.cam.updateProjectionMatrix()}
+function show(){for(const m of M)$(m).setAttribute('aria-pressed',m==mode);$('p').textContent=TXT[mode]}
+function go(m){mode=m;t=still?1.7:0;I.da=I.de=0;I.z=1;history.replaceState(null,'','#'+m);fit();show()}
+for(const m of M)$(m).onclick=()=>go(m);$('sky').onclick=()=>{theme=theme=='day'?'night':'day';start()};
+const K={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'};
+addEventListener('keydown',e=>{const k=K[e.code];if(k&&!e.ctrlKey&&!e.metaKey){keys[k]=1;e.preventDefault()}});addEventListener('keyup',e=>{const k=K[e.code];if(k)keys[k]=0});addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+addEventListener('resize',()=>w&&fit());addEventListener('hashchange',()=>want()!=mode&&go(want()));
+function step(d){const k=1-Math.exp(-d*5),q=1-Math.exp(-d*2.6);
+  // up/down climb and descend, left/right slide across the valley; the edges are soft walls
+  const ix=0,iy=(keys.u||0)-(keys.d||0),iz=(keys.r||0)-(keys.l||0);C.vy+=(iy*9-C.vy)*q;C.vz+=(iz*12-C.vz)*q;
+  C.y=clamp(C.y+C.vy*d,-5,11);C.z=clamp(C.z+C.vz*d,-17,15);if(C.y<=-5||C.y>=11)C.vy*=.6;if(C.z<=-17||C.z>=15)C.vz*=.6;
+  C.roll=C.vz*.032;C.yaw=-C.vz*.018;C.pitch=C.vy*.02;C.dist+=d*(200/LOOPS.fly);
+  const f=mode=='fly',V=w.VIEW[mode];S.a+=(I.hx*(f?1.15:.4)+I.da-S.a)*k;S.e+=(I.hy*(f?.3:.12)+I.de-S.e)*k;S.z+=(I.z-S.z)*k;
+  w.look(mode,V.a+S.a,clamp(V.e+.05+S.e,-.2,1.1),V.r*S.z*(f?clamp(1.15*innerHeight/innerWidth,1,1.4):1),f?{x:0,y:C.y*.75,z:C.z*.8}:innerWidth<innerHeight&&mode=='ulgen'?{x:-8,y:0,z:0}:null)}
+try{start();if(still)t=1.7;(function loop(n){requestAnimationFrame(loop);const d=Math.min(.05,(n-last)/1000||0);last=n;if(!still)t=(t+d)%LOOPS[mode];step(still?0.03:d);if(still)C.dist=0;w.update(mode,t,C);w.render()})(0)}catch(e){console.error(e);$('e').style.display='grid'}
+</script>
+</body>
+</html>
